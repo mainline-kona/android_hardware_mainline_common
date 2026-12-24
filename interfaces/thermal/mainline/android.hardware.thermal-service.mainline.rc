@@ -1,0 +1,9 @@
+#
+# SPDX-FileCopyrightText: The LineageOS Project
+# SPDX-License-Identifier: Apache-2.0
+#
+
+service vendor.thermal-mainline /vendor/bin/hw/android.hardware.thermal-service.mainline
+    class hal
+    user system
+    group system
