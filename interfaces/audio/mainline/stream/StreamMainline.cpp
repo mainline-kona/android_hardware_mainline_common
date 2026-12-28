@@ -631,7 +631,22 @@ void StreamMainline::ApplyPendingEndpoints() {
         if (open.processor != nullptr) continue;
         write(open, buffer);
     }
-    if (!any_ok) return ::android::INVALID_OPERATION;
+    if (!any_ok) {
+        // Reopen the PCM device(s) once before giving up: returning an error to
+        // StreamCommonImpl permanently transitions the AIDL stream to ERROR.
+        LOG(WARNING) << Tag() << "TransferOutput: all writes failed, reopening PCM device(s)";
+        ClosePcms();
+        if (OpenPcms()) {
+            for (auto& open : pcms_) {
+                if (open.processor != nullptr) continue;
+                write(open, buffer);
+            }
+        }
+        if (!any_ok) {
+            ClosePcms();
+            return ::android::INVALID_OPERATION;
+        }
+    }
     *latency_ms = latency;
     return ::android::OK;
 }

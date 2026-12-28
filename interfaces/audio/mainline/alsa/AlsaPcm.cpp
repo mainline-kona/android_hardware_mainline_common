@@ -348,6 +348,15 @@ int Pcm::Recover(int err) {
             usleep(kSuspendRetryDelayUs);
         }
         if (resume_err == 0) return 0;
+    } else if (err == -EIO || err == -EBADFD) {
+        // ALSA's wait_for_avail() returns -EIO on a transient DSP/DMA period
+        // timeout while leaving the substream in RUNNING state. Drop first so
+        // snd_pcm_prepare() can tear down and reopen the backend session
+        // instead of failing with -EBADFD and wedging the AIDL stream in ERROR.
+        ++xruns_;
+        LOG(WARNING) << name_ << ": transient transfer error: " << ErrorString(err)
+                     << ", resetting PCM (xrun #" << xruns_ << ")";
+        snd_pcm_drop(handle_.get());
     } else if (err != -EINTR) {
         LOG(ERROR) << name_ << ": transfer error: " << ErrorString(err);
         return err;
