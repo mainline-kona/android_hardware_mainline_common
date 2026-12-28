@@ -19,10 +19,10 @@ const FF_GAIN: u16 = 0x60;
 const FF_CNT: usize = 0x80;
 
 pub const MAX_MAGNITUDE: u16 = 0x7fff;
-pub const STRONG_MAGNITUDE: u16 = 0x6ccc; // ~85%
-pub const MEDIUM_MAGNITUDE: u16 = 0x4666; // ~55%
-pub const LIGHT_MAGNITUDE: u16 = 0x2666;  // ~30%
-pub const MIN_MAGNITUDE: u16 = 0x0a3d;    // ~8%
+pub const STRONG_MAGNITUDE: u16 = 0x7fff; // 100% (stock lvl=3, peak 127/127)
+pub const MEDIUM_MAGNITUDE: u16 = 0x6666; // 80%  (stock lvl=2, peak 102/127)
+pub const LIGHT_MAGNITUDE: u16 = 0x3fff;  // 50%  (stock lvl=1, peak 63/127)
+pub const MIN_MAGNITUDE: u16 = 0x0a3d;    // ~8%  (compose low-scale floor)
 
 const SUPPORTED_NAMES: &[&str] = &[
     "aw8697_haptic",
