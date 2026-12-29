@@ -1,4 +1,0 @@
-service vendor.vibrator-mainline-rs /vendor/bin/hw/android.hardware.vibrator-service.mainline-rs
-    class hal
-    user system
-    group system input
