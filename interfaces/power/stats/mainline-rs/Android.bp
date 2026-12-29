@@ -1,0 +1,46 @@
+//
+// SPDX-FileCopyrightText: The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+rust_defaults {
+    name: "power_stats_mainline_rust_defaults",
+    edition: "2021",
+    rustlibs: [
+        "android.hardware.power.stats-V2-rust",
+        "libbinder_rs",
+        "liblog_rust",
+        "libserde",
+        "libserde_json",
+    ],
+}
+
+rust_library {
+    name: "libpower_stats_mainline_core",
+    crate_name: "power_stats_mainline_core",
+    defaults: ["power_stats_mainline_rust_defaults"],
+    srcs: ["src/lib.rs"],
+    vendor: true,
+}
+
+rust_binary {
+    name: "android.hardware.power.stats-service.mainline-rs",
+    defaults: ["power_stats_mainline_rust_defaults"],
+    prefer_rlib: true,
+    vendor: true,
+    relative_install_path: "hw",
+    init_rc: ["android.hardware.power.stats-service.mainline-rs.rc"],
+    vintf_fragments: ["android.hardware.power.stats-service.mainline-rs.xml"],
+    srcs: ["src/main.rs"],
+    rustlibs: [
+        "libandroid_logger",
+        "libpower_stats_mainline_core",
+    ],
+}
+
+rust_test {
+    name: "libpower_stats_mainline_core_test",
+    defaults: ["power_stats_mainline_rust_defaults"],
+    srcs: ["src/lib.rs"],
+    vendor: true,
+}

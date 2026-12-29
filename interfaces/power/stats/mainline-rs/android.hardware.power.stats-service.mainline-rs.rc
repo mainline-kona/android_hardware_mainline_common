@@ -1,0 +1,9 @@
+#
+# SPDX-FileCopyrightText: The LineageOS Project
+# SPDX-License-Identifier: Apache-2.0
+#
+
+service vendor.power.stats-mainline-rs /vendor/bin/hw/android.hardware.power.stats-service.mainline-rs
+    class hal
+    user system
+    group system
