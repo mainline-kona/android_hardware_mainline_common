@@ -199,6 +199,15 @@ OutputProcessor::OutputProcessor(const OutputConfig& config, std::vector<Role> i
             delay_lines_[o].assign(delays_[o] + 1, 0.0f);
         }
     }
+    if (config_.protect_hpf_hz > 0) {
+        protect_hpfs_.assign(outputs, LinkwitzRiley4(config_.protect_hpf_hz, rate_, false));
+    }
+    if (config_.protect_limiter_db < 0.0f) {
+        limiter_ceiling_ = std::pow(10.0f, config_.protect_limiter_db / 20.0f);
+        // 0.5 ms fast attack, 50 ms smooth release.
+        limiter_attack_ = 1.0f - std::exp(-1.0f / (0.0005f * static_cast<float>(rate_)));
+        limiter_release_ = 1.0f - std::exp(-1.0f / (0.050f * static_cast<float>(rate_)));
+    }
     in_.resize(input_roles_.size());
     out_.resize(outputs);
 }
@@ -364,6 +373,7 @@ const void* OutputProcessor::Process(const void* input, size_t frames) {
     if (bass_to_sub_) ManageBass(frames);
     SwapAndMono(frames);
     LevelsAndDelays(frames);
+    ProtectSpeakers(frames);
     if (tone_channel_.has_value()) TestTone(frames);
 
     uint8_t* dst = output_.data();
@@ -442,6 +452,35 @@ void OutputProcessor::LevelsAndDelays(size_t frames) {
             out[f] = line[pos];
         }
         delay_positions_[o] = pos;
+    }
+}
+
+void OutputProcessor::ProtectSpeakers(size_t frames) {
+    const size_t outputs = output_roles_.size();
+    if (!protect_hpfs_.empty()) {
+        for (size_t o = 0; o < outputs; ++o) {
+            float* out = out_[o].data();
+            for (size_t f = 0; f < frames; ++f) {
+                out[f] = protect_hpfs_[o].Process(out[f]);
+            }
+        }
+    }
+    if (config_.protect_limiter_db < 0.0f) {
+        const float ceiling = limiter_ceiling_;
+        float env = limiter_env_;
+        for (size_t f = 0; f < frames; ++f) {
+            float peak = 0.0f;
+            for (size_t o = 0; o < outputs; ++o) {
+                peak = std::max(peak, std::fabs(out_[o][f]));
+            }
+            const float coeff = peak > env ? limiter_attack_ : limiter_release_;
+            env += coeff * (peak - env);
+            const float gain = (env > ceiling) ? (ceiling / env) : 1.0f;
+            for (size_t o = 0; o < outputs; ++o) {
+                out_[o][f] = std::clamp(out_[o][f] * gain, -ceiling, ceiling);
+            }
+        }
+        limiter_env_ = env;
     }
 }
 

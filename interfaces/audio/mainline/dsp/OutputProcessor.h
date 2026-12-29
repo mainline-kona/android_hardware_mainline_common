@@ -53,6 +53,7 @@ class OutputProcessor {
     void ManageBass(size_t frames);
     void SwapAndMono(size_t frames);
     void LevelsAndDelays(size_t frames);
+    void ProtectSpeakers(size_t frames);
     void TestTone(size_t frames);
     int IndexOf(Role role) const;
     float NextPinkNoise();
@@ -71,6 +72,12 @@ class OutputProcessor {
     std::vector<int> mains_;
     std::vector<LinkwitzRiley4> high_passes_;
     LinkwitzRiley4 low_pass_;
+    // Optional built-in speaker protection (HPF + linked peak limiter).
+    std::vector<LinkwitzRiley4> protect_hpfs_;
+    float limiter_ceiling_ = 1.0f;
+    float limiter_env_ = 0.0f;
+    float limiter_attack_ = 0.0f;
+    float limiter_release_ = 0.0f;
     // Levels and delays per output channel.
     std::vector<float> gains_;
     std::vector<size_t> delays_;

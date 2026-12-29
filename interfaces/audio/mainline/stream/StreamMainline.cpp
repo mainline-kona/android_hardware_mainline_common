@@ -14,6 +14,8 @@
 
 #include <Log.h>
 #include <Utils.h>
+#include <android-base/parsedouble.h>
+#include <android-base/properties.h>
 #include <error/Result.h>
 #include <error/expected_utils.h>
 
@@ -264,12 +266,24 @@ alsa::PcmConfig StreamMainline::MakePcmConfig() const {
     return config;
 }
 
-std::unique_ptr<dsp::OutputProcessor> StreamMainline::MakeProcessor(const std::string& key) const {
+std::unique_ptr<dsp::OutputProcessor> StreamMainline::MakeProcessor(const std::string& key,
+                                                                    bool is_speaker) const {
     if (is_input_ || passthrough_ != nullptr || !alsa_format_.has_value() ||
         deps_.output_configs == nullptr) {
         return nullptr;
     }
-    const dsp::OutputConfig config = deps_.output_configs->Get(key);
+    dsp::OutputConfig config = deps_.output_configs->Get(key);
+    if (is_speaker) {
+        const int hpf_hz =
+                ::android::base::GetIntProperty("vendor.audio.mainline.speaker.hpf_hz", 0, 0, 500);
+        if (hpf_hz > 0) config.protect_hpf_hz = hpf_hz;
+        const std::string lim_str =
+                ::android::base::GetProperty("vendor.audio.mainline.speaker.limiter_db", "");
+        float lim_db = 0.0f;
+        if (!lim_str.empty() && ::android::base::ParseFloat(lim_str, &lim_db) && lim_db < 0.0f) {
+            config.protect_limiter_db = std::clamp(lim_db, -12.0f, 0.0f);
+        }
+    }
     if (config.IsIdentity() && !deps_.output_configs->ToneFor(key).has_value()) return nullptr;
     auto processor =
             dsp::OutputProcessor::Create(config, channel_roles_, *alsa_format_,
@@ -288,7 +302,7 @@ void StreamMainline::ApplyOutputConfigChanges() {
     if (version == output_configs_version_) return;
     output_configs_version_ = version;
     for (OpenPcm& open : pcms_) {
-        auto processor = MakeProcessor(open.key);
+        auto processor = MakeProcessor(open.key, open.is_speaker);
         const unsigned int channels =
                 processor != nullptr ? processor->output_channels() : channel_count_;
         if (channels != open.pcm->config().channels) {
@@ -365,7 +379,8 @@ void StreamMainline::OpenEndpoint(const routing::Endpoint& endpoint, const alsa:
     }
     const snd_pcm_stream_t direction = is_input_ ? SND_PCM_STREAM_CAPTURE : SND_PCM_STREAM_PLAYBACK;
     std::string key = endpoint.Key();
-    std::unique_ptr<dsp::OutputProcessor> processor = MakeProcessor(key);
+    const bool is_speaker = (endpoint.role == routing::DeviceRole::kSpeaker);
+    std::unique_ptr<dsp::OutputProcessor> processor = MakeProcessor(key, is_speaker);
     alsa::PcmConfig endpoint_config = config;
     if (processor != nullptr) endpoint_config.channels = processor->output_channels();
     auto pcm = alsa::Pcm::Open(endpoint.pcm_name, direction, endpoint_config);
@@ -390,11 +405,14 @@ void StreamMainline::OpenEndpoint(const routing::Endpoint& endpoint, const alsa:
     // Pcm::Open() hands out a prepared device.
     if (processor != nullptr) {
         LOG(INFO) << Tag() << __func__ << ": processing for " << key << ": "
-                  << processor->config().Serialize();
+                  << processor->config().Serialize()
+                  << " protect_hpf_hz=" << processor->config().protect_hpf_hz
+                  << " protect_limiter_db=" << processor->config().protect_limiter_db;
     }
     pcms_.push_back(OpenPcm{.identity = identity,
                             .pcm = std::move(pcm),
                             .key = std::move(key),
+                            .is_speaker = is_speaker,
                             .processor = std::move(processor)});
 }
 

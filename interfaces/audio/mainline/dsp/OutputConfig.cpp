@@ -103,7 +103,7 @@ std::optional<Layout> LayoutFromString(const std::string& name) {
 bool OutputConfig::IsIdentity() const {
     if (layout != Layout::kAuto) return false;
     // Only these apply to kAuto.
-    return !swap_left_right && !mono;
+    return !swap_left_right && !mono && protect_hpf_hz <= 0 && protect_limiter_db >= 0.0f;
 }
 
 bool OutputConfig::IsValid() const {

@@ -57,6 +57,11 @@ struct OutputConfig {
     // Per channel of LayoutRoles(layout); ignored for kAuto.
     std::array<float, kMaxChannels> levels_db{};
     std::array<float, kMaxChannels> delays_ms{};
+    // Optional built-in speaker protection: 4th-order Linkwitz-Riley high-pass
+    // filter (0 = off) and linked peak limiter ceiling in dBFS (0.0f = off;
+    // negative values like -1.5f cap peaks cleanly).
+    int protect_hpf_hz = 0;
+    float protect_limiter_db = 0.0f;
 
     static constexpr float kMinLevelDb = -30.0f;
     static constexpr float kMaxLevelDb = 10.0f;
